@@ -1,0 +1,111 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 222 16% 8%;
+    --foreground: 213 31% 91%;
+
+    --card: 222 16% 11%;
+    --card-foreground: 213 31% 91%;
+
+    --popover: 222 16% 10%;
+    --popover-foreground: 213 31% 91%;
+
+    --primary: 239 84% 67%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 222 16% 16%;
+    --secondary-foreground: 213 31% 75%;
+
+    --muted: 222 16% 15%;
+    --muted-foreground: 215 20% 50%;
+
+    --accent: 222 16% 16%;
+    --accent-foreground: 213 31% 91%;
+
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 222 16% 18%;
+    --input: 222 16% 18%;
+    --ring: 239 84% 67%;
+
+    --radius: 0.5rem;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-border rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: hsl(var(--muted-foreground) / 0.4);
+  }
+}
+
+@layer utilities {
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Markdown prose styles */
+  .prose-board {
+    @apply text-sm text-foreground leading-relaxed;
+  }
+  .prose-board h1, .prose-board h2, .prose-board h3 {
+    @apply font-semibold text-foreground mt-4 mb-2;
+  }
+  .prose-board h1 { @apply text-xl; }
+  .prose-board h2 { @apply text-lg; }
+  .prose-board h3 { @apply text-base; }
+  .prose-board p { @apply mb-3; }
+  .prose-board ul, .prose-board ol { @apply pl-5 mb-3 space-y-1; }
+  .prose-board ul { @apply list-disc; }
+  .prose-board ol { @apply list-decimal; }
+  .prose-board code {
+    @apply font-mono text-xs bg-muted px-1.5 py-0.5 rounded text-indigo-300;
+  }
+  .prose-board pre {
+    @apply bg-muted rounded-lg p-3 mb-3 overflow-x-auto;
+  }
+  .prose-board pre code {
+    @apply bg-transparent px-0 py-0 text-foreground;
+  }
+  .prose-board blockquote {
+    @apply border-l-2 border-indigo-500 pl-4 text-muted-foreground italic mb-3;
+  }
+  .prose-board a {
+    @apply text-indigo-400 underline underline-offset-2 hover:text-indigo-300;
+  }
+  .prose-board strong { @apply font-semibold text-foreground; }
+  .prose-board em { @apply italic; }
+  .prose-board hr { @apply border-border my-4; }
+  .prose-board table { @apply w-full border-collapse mb-3 text-xs; }
+  .prose-board th { @apply border border-border px-2 py-1 bg-muted font-semibold text-left; }
+  .prose-board td { @apply border border-border px-2 py-1; }
+}
