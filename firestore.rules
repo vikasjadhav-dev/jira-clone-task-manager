@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helper functions ────────────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    // Read the project document (cached by Firestore rules engine)
+    function projectData(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId)).data;
+    }
+
+    // Check membership via the memberIds denormalised array on the project doc
+    function isProjectMember(projectId) {
+      return uid() in projectData(projectId).memberIds;
+    }
+
+    function isProjectOwner(projectId) {
+      return uid() == projectData(projectId).ownerId;
+    }
+
+    // Read the caller's member sub-document to get their role
+    function callerMemberData(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId)/members/$(uid())).data;
+    }
+
+    function callerRole(projectId) {
+      return callerMemberData(projectId).role;
+    }
+
+    // Roles that may add / remove members
+    function canManageMembers(projectId) {
+      return callerRole(projectId) in ['owner', 'admin', 'manager'];
+    }
+
+    // Roles that may change other members' roles
+    function canChangeRoles(projectId) {
+      return callerRole(projectId) in ['owner', 'admin'];
+    }
+
+    // Roles that may write tasks and columns
+    function canWrite(projectId) {
+      return callerRole(projectId) in ['owner', 'admin', 'manager', 'member'];
+    }
+
+    // ─── Users collection ────────────────────────────────────────────────────
+    // Public read so email lookup works; write only to own document.
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && uid() == userId;
+      allow delete: if false;
+    }
+
+    // ─── Projects ────────────────────────────────────────────────────────────
+
+    match /projects/{projectId} {
+
+      // READ — only project members
+      allow read: if isAuthenticated() && isProjectMember(projectId);
+
+      // CREATE — the caller must set themselves as owner and first member
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == uid()
+        && uid() in request.resource.data.memberIds;
+
+      // UPDATE — only members with write-capable roles
+      // Extra guard: only owner/admin can change ownerId
+      allow update: if isAuthenticated()
+        && isProjectMember(projectId)
+        && canWrite(projectId)
+        && (
+          !('ownerId' in request.resource.data.diff(resource.data).affectedKeys())
+          || isProjectOwner(projectId)
+        );
+
+      // DELETE — owner only
+      allow delete: if isAuthenticated() && isProjectOwner(projectId);
+
+      // ── members sub-collection ───────────────────────────────────────────
+      // This is the source of truth for roles used by canManageMembers() etc.
+
+      match /members/{memberId} {
+        // Any project member can read the members list
+        allow read: if isAuthenticated() && isProjectMember(projectId);
+
+        // CREATE a member doc:
+        //   - The actor must be able to manage members
+        //   - Cannot escalate to 'owner' role
+        //   - The new doc's uid field must match the document ID
+        allow create: if isAuthenticated()
+          && isProjectMember(projectId)
+          && canManageMembers(projectId)
+          && request.resource.data.role != 'owner'
+          && request.resource.data.uid == memberId;
+
+        // UPDATE (role change):
+        //   - Only owner/admin can change roles
+        //   - Cannot set role to 'owner'
+        //   - Cannot edit the owner's document
+        allow update: if isAuthenticated()
+          && isProjectMember(projectId)
+          && canChangeRoles(projectId)
+          && request.resource.data.role != 'owner'
+          && resource.data.role != 'owner';
+
+        // DELETE (remove member):
+        //   - Actor needs manage-members privilege
+        //   - Cannot remove the owner
+        //   - Admins cannot remove other admins (only owner can)
+        allow delete: if isAuthenticated()
+          && isProjectMember(projectId)
+          && canManageMembers(projectId)
+          && resource.data.role != 'owner'
+          && (
+            resource.data.role != 'admin'
+            || callerRole(projectId) == 'owner'
+          );
+      }
+
+      // ── columns sub-collection ───────────────────────────────────────────
+
+      match /columns/{columnId} {
+        allow read: if isAuthenticated() && isProjectMember(projectId);
+        allow create, update, delete: if isAuthenticated()
+          && isProjectMember(projectId)
+          && canWrite(projectId);
+      }
+
+      // ── tasks sub-collection ─────────────────────────────────────────────
+
+      match /tasks/{taskId} {
+        // Read: all members (including viewers)
+        allow read: if isAuthenticated() && isProjectMember(projectId);
+
+        // Create: write-capable roles; reporter must be the caller
+        allow create: if isAuthenticated()
+          && isProjectMember(projectId)
+          && canWrite(projectId)
+          && request.resource.data.projectId == projectId
+          && request.resource.data.reporterId == uid();
+
+        // Update: write-capable roles
+        allow update: if isAuthenticated()
+          && isProjectMember(projectId)
+          && canWrite(projectId);
+
+        // Delete: write-capable roles (or owner/admin only — adjust as needed)
+        allow delete: if isAuthenticated()
+          && isProjectMember(projectId)
+          && canWrite(projectId);
+
+        // Comments on tasks
+        match /comments/{commentId} {
+          allow read: if isAuthenticated() && isProjectMember(projectId);
+          allow create: if isAuthenticated()
+            && isProjectMember(projectId)
+            && canWrite(projectId)
+            && request.resource.data.authorId == uid();
+          allow update, delete: if isAuthenticated()
+            && resource.data.authorId == uid();
+        }
+      }
+
+      // ── activity log ─────────────────────────────────────────────────────
+
+      match /activity/{logId} {
+        allow read: if isAuthenticated() && isProjectMember(projectId);
+        allow create: if isAuthenticated()
+          && isProjectMember(projectId)
+          && request.resource.data.userId == uid();
+        // Activity logs are immutable
+        allow update, delete: if false;
+      }
+
+      // ── presence (Firestore mirror of RTDB) ──────────────────────────────
+
+      match /presence/{presenceUserId} {
+        allow read: if isAuthenticated() && isProjectMember(projectId);
+        allow write: if isAuthenticated()
+          && isProjectMember(projectId)
+          && uid() == presenceUserId;
+      }
+    }
+  }
+}

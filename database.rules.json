@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "presence": {
+      "$projectId": {
+        "$userId": {
+          // Only the user themselves can write their own presence
+          ".write": "auth != null && auth.uid === $userId",
+          // Any authenticated user can read presence in a project
+          ".read": "auth != null"
+        }
+      }
+    }
+  }
+}
