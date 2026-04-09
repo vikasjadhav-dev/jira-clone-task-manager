@@ -102,7 +102,7 @@ export default function AuthPage() {
         </div>
 
         <div className="relative z-10 text-xs text-slate-600">
-          © 2025 FlowBoard. Built with Firebase & React.
+          © {new Date().getFullYear()} FlowBoard. Built with Firebase & React.
         </div>
       </div>
 
