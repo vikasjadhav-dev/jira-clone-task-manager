@@ -308,3 +308,12 @@ npm run lint       # ESLint check
 
 **"auth/unauthorized-domain" on production**
 → Add your Vercel domain in Firebase Console → Authentication → Settings → Authorized domains
+
+
+----
+
+![AuthPage](/public/images/authpage.png)
+
+![MainPage](/public/images/main.png)
+
+![ProjectPage](/public/images/project.png)
