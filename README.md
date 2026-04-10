@@ -310,6 +310,47 @@ npm run lint       # ESLint check
 → Add your Vercel domain in Firebase Console → Authentication → Settings → Authorized domains
 
 
+## Important Notes 
+
+### Project Firebase Configuration & Presence System
+
+This project uses a hybrid database approach: **Cloud Firestore** for persistent data and **Firebase Realtime Database (RTDB)** for live user presence (online/offline status).
+
+
+#### 1. Environment Variables (.env)
+
+The Realtime Database requires a specific URL. Because our database is hosted in Singapore, use this format:
+
+```bash
+VITE_FIREBASE_DATABASE_URL="https://YOUR_PROJECT_ID.asia-southeast1.firebasedatabase.app"
+```
+
+#### 2. Security Rules (Console)
+Navigate to Realtime Database > Rules and publish the following. This allows users to see who is online while only being able to edit their own status:
+
+```json
+
+{
+  "rules": {
+    "presence": {
+      "$projectId": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    }
+  }
+}
+
+```
+
+#### 3. Why RTDB?
+Firestore does not detect "unexpected" disconnects (tab closing/internet loss).
+RTDB uses the onDisconnect() hook to automatically remove user records, keeping our "Online" list 100% accurate.
+
+
+
 ----
 
 ![AuthPage](/public/images/authpage.png)
